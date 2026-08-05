@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>5G Signal Finder — find the strongest 5G spot in your house</title>
+<meta name="description" content="A live, color-coded 5G/4G signal strength finder over plain adb. No root, no app install. Walk around, watch the score climb." />
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --bg-panel: #ffffff;
+    --text: #1a1d23;
+    --text-dim: #6b7280;
+    --border: #e2e5ea;
+    --accent: #2563eb;
+    --green: #15803d;
+    --yellow: #a16207;
+    --red: #b91c1c;
+    --term-bg: #0d1117;
+    --term-text: #c9d1d9;
+    --code-bg: #eef0f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0d12;
+      --bg-panel: #12151c;
+      --text: #e6e8eb;
+      --text-dim: #9aa2af;
+      --border: #232733;
+      --accent: #60a5fa;
+      --green: #4ade80;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --term-bg: #05070a;
+      --term-text: #c9d1d9;
+      --code-bg: #1a1e27;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0d12;
+    --bg-panel: #12151c;
+    --text: #e6e8eb;
+    --text-dim: #9aa2af;
+    --border: #232733;
+    --accent: #60a5fa;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --term-bg: #05070a;
+    --term-text: #c9d1d9;
+    --code-bg: #1a1e27;
+  }
+  :root[data-theme="light"] {
+    --bg: #f6f7f9;
+    --bg-panel: #ffffff;
+    --text: #1a1d23;
+    --text-dim: #6b7280;
+    --border: #e2e5ea;
+    --accent: #2563eb;
+    --green: #15803d;
+    --yellow: #a16207;
+    --red: #b91c1c;
+    --term-bg: #0d1117;
+    --term-text: #c9d1d9;
+    --code-bg: #eef0f3;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.6;
+  }
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 64px 24px 96px;
+  }
+  .eyebrow {
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  h1 {
+    font-size: clamp(1.8rem, 5vw, 2.6rem);
+    margin: 0 0 16px;
+    letter-spacing: -0.02em;
+  }
+  .tagline {
+    color: var(--text-dim);
+    font-size: 1.1rem;
+    max-width: 60ch;
+    margin: 0 0 32px;
+  }
+  .cta-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 48px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 0.95rem;
+    border: 1px solid var(--border);
+    transition: transform 0.1s ease, opacity 0.15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: transparent;
+  }
+  .btn-secondary {
+    background: var(--bg-panel);
+    color: var(--text);
+  }
+
+  .terminal {
+    background: var(--term-bg);
+    color: var(--term-text);
+    border-radius: 10px;
+    padding: 20px 24px;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 0.85rem;
+    overflow-x: auto;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+    margin-bottom: 56px;
+    white-space: pre;
+  }
+  .term-dots { margin-bottom: 12px; }
+  .dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 6px; }
+  .dot-r { background: #ff5f56; }
+  .dot-y { background: #ffbd2e; }
+  .dot-g { background: #27c93f; }
+  .t-dim { color: #6e7681; }
+  .t-bold { font-weight: 700; color: #f0f3f7; }
+  .t-green { color: #3fb950; font-weight: 700; }
+  .t-yellow { color: #d29922; font-weight: 700; }
+
+  section { margin-bottom: 48px; }
+  h2 {
+    font-size: 1.3rem;
+    margin: 0 0 16px;
+    letter-spacing: -0.01em;
+  }
+  p { color: var(--text-dim); }
+  code {
+    background: var(--code-bg);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+    color: var(--text);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: 0.85rem;
+  }
+  pre code { background: none; padding: 0; }
+
+  .steps {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    counter-reset: step;
+  }
+  .steps li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 44px;
+    margin-bottom: 28px;
+  }
+  .steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .steps strong { color: var(--text); display: block; margin-bottom: 6px; }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .metric-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+  }
+  .metric-card b { display: block; color: var(--text); font-size: 0.95rem; margin-bottom: 4px; }
+  .metric-card span { font-size: 0.85rem; color: var(--text-dim); }
+
+  footer {
+    border-top: 1px solid var(--border);
+    padding-top: 24px;
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">ADB · no root · no app install</div>
+  <h1>Find the strongest 5G spot in your house</h1>
+  <p class="tagline">A live, color-coded signal finder that runs over plain <code>adb</code>. Walk around with your phone, watch your laptop, and see exactly where 5G actually holds — not just when the status bar feels like showing it.</p>
+
+  <div class="cta-row">
+    <a class="btn btn-primary" href="https://github.com/ajtazer/adb-5g-signal-finder">View on GitHub</a>
+    <a class="btn btn-secondary" href="#quick-start">Quick start ↓</a>
+  </div>
+
+  <div class="terminal">
+<span class="term-dots"><span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span></span><span class="t-bold">Signal Finder</span>  —  21:03:21
+<span class="t-dim">made by Tazer @ Pahaad</span>
+========================================
+
+  <span class="t-green">SIGNAL:  76/100  GOOD        </span>  [5G NR]
+  <span class="t-green">[##################......]</span>
+
+  Trend: <span class="t-green">▲ getting better</span>
+
+  <span class="t-dim">raw: RSRP -89 dBm | quality -9 dB | SINR/SNR 18 dB</span>
+  <span class="t-dim">cell: PCI 426, band n78</span>
+
+  <span class="t-bold">Best 5G NR : 76/100 at 21:03:19 (PCI 426)</span>
+  <span class="t-dim">Best 4G LTE: not seen yet</span>
+
+  <span class="t-dim">Ctrl+C to stop.</span></div>
+
+  <section id="quick-start">
+    <h2>Quick start</h2>
+    <ol class="steps">
+      <li>
+        <strong>Connect your phone over USB</strong>
+        <p style="margin:0">Turn on USB debugging (Settings → About Phone → tap Build Number 7 times → Developer Options → USB Debugging), plug in, run <code>adb devices -l</code> to confirm it's authorized.</p>
+      </li>
+      <li>
+        <strong>Get the script</strong>
+        <pre><code>git clone https://github.com/ajtazer/adb-5g-signal-finder.git
+cd adb-5g-signal-finder
+chmod +x signal-finder.sh</code></pre>
+      </li>
+      <li>
+        <strong>Run it and walk around</strong>
+        <pre><code>./signal-finder.sh</code></pre>
+        <p style="margin:0">Watch the SIGNAL score and the trend arrow. Walk toward ▲, away from ▼. That's the whole tool.</p>
+      </li>
+    </ol>
+    <p>Want to walk further than your USB cable allows? The <a href="https://github.com/ajtazer/adb-5g-signal-finder#3-optional-go-wireless-so-you-can-actually-walk-around">README</a> covers wireless ADB mode so you're not tethered to your laptop.</p>
+  </section>
+
+  <section>
+    <h2>What it's reading</h2>
+    <p>Everything comes straight from Android's own <code>dumpsys telephony.registry</code>, filtered on the phone itself so only a couple of short lines cross the wire each second.</p>
+    <div class="metrics">
+      <div class="metric-card"><b>RSRP</b><span>Raw signal strength, in dBm. Closer to 0 is stronger.</span></div>
+      <div class="metric-card"><b>RSRQ</b><span>How clean the signal is vs. noise.</span></div>
+      <div class="metric-card"><b>SINR / RS-SNR</b><span>Best predictor of actual usable speed.</span></div>
+      <div class="metric-card"><b>PCI + band</b><span>Which specific tower/cell you're camped on.</span></div>
+    </div>
+    <p style="margin-top:16px">These combine into one 0–100 score with a plain label — EXCELLENT, GOOD, FAIR, WEAK, VERY WEAK — so you don't need a radio engineering background to read it. Best 5G and best 4G spots are tracked separately, so a strong LTE reading never buries a genuinely good 5G spot.</p>
+  </section>
+
+  <section>
+    <h2>Why this exists</h2>
+    <p>Built while working from home from a village on a hill station during monsoon season, on a Jio True5G SIM that kept flickering between 5G and 4G depending on which corner of the house I stood in — with no good way to tell where it was actually strongest. Started as an attempt to force the phone into NR-only mode; the OEM's telephony validation layer rejected every attempt. Pivoted to something simpler and safer: just find the signal instead of fighting the modem. The <a href="https://github.com/ajtazer/adb-5g-signal-finder#the-story-behind-this">full story is in the README</a>.</p>
+  </section>
+
+  <footer>
+    <span>made by <strong>Tazer @ Pahaad</strong></span>
+    <a href="https://github.com/ajtazer/adb-5g-signal-finder">github.com/ajtazer/adb-5g-signal-finder</a>
+  </footer>
+
+</div>
+</body>
+</html>

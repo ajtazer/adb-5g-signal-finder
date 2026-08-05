@@ -2,6 +2,96 @@
 
 A live, color-coded 5G/4G signal strength finder for Android phones — over plain `adb`, no root, no bootloader unlock, no app install. Walk around your house with your phone, watch your laptop, find the spot where 5G actually holds.
 
+🔗 **Live page:** [5g.bihari.xyz](https://5g.bihari.xyz)
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Requirements](#requirements)
+- [Full setup guide](#full-setup-guide)
+- [What the numbers mean](#what-the-numbers-mean)
+- [Notes / limitations](#notes--limitations)
+- [License](#license)
+- [The story behind this](#the-story-behind-this)
+
+## Quick start
+
+In plain words: plug your phone into your laptop, run one script, walk around, watch a number go up and down.
+
+```bash
+# 1. Connect your phone (USB cable, USB debugging must be on)
+adb devices -l
+
+# 2. Get the script
+git clone https://github.com/ajtazer/adb-5g-signal-finder.git
+cd adb-5g-signal-finder
+chmod +x signal-finder.sh
+
+# 3. Run it
+./signal-finder.sh
+```
+
+You'll see a live score from 0-100 with a label (GOOD, FAIR, WEAK...) and an arrow telling you if your last move helped. Walk toward the arrow. `Ctrl+C` to stop.
+
+Want to walk further than your USB cable allows? See [wireless mode](#3-optional-go-wireless-so-you-can-actually-walk-around) below.
+
+## Requirements
+
+- An Android phone with **USB debugging enabled**: Settings → About Phone → tap "Build Number" 7 times → Developer Options → turn on USB Debugging
+- `adb` installed on your laptop/PC — on macOS: `brew install android-platform-tools`
+- A USB cable (at least to start)
+- No root, no bootloader unlock, no app install needed on the phone
+
+## Full setup guide
+
+### 1. Connect over USB
+
+```bash
+adb devices -l
+```
+
+You should see your device listed. If it says "unauthorized," look at your phone screen and accept the RSA key prompt.
+
+### 2. Run the script
+
+```bash
+git clone https://github.com/ajtazer/adb-5g-signal-finder.git
+cd adb-5g-signal-finder
+chmod +x signal-finder.sh
+./signal-finder.sh
+```
+
+If exactly one device is connected, that's all you need. If you have more than one device connected (e.g. USB + wireless at the same time), pass the serial explicitly:
+
+```bash
+./signal-finder.sh <serial>
+# or
+ADB_DEVICE=<serial> ./signal-finder.sh
+```
+
+(Get the serial from `adb devices -l`.)
+
+### 3. (Optional) Go wireless so you can actually walk around
+
+USB is faster per-check (~10ms vs ~150-300ms over Wi-Fi), but it tethers you to the laptop — not great when the whole point is walking around the house to find a signal. Go wireless instead:
+
+```bash
+adb tcpip 5555
+```
+
+Find your phone's IP — easiest is your phone's own mobile hotspot if your laptop connects to it (check Settings → Hotspot on the phone), or `adb shell ip addr show wlan0` if it's on regular Wi-Fi. Then:
+
+```bash
+adb connect <phone-ip>:5555
+./signal-finder.sh <phone-ip>:5555
+```
+
+Example: `adb connect 10.213.86.249:5555`
+
+If the wireless link drops (you walked out of range), just run `adb connect <phone-ip>:5555` again — no need to touch the cable.
+
+## What the numbers mean
+
 ```
 Signal Finder  —  21:03:21
 made by Tazer @ Pahaad
@@ -21,7 +111,31 @@ made by Tazer @ Pahaad
   Ctrl+C to stop.
 ```
 
-## The story
+The **SIGNAL score (0-100)** is the only thing you really need to watch — higher is better, and the trend arrow tells you if your last step helped. Everything else is there for people who want the raw detail:
+
+Everything comes from `dumpsys telephony.registry`, filtered **on the phone itself** (not pulled in full over the wire) for two lines: the serving cell's `mSignalStrength=` block and its `mCellIdentity=` block.
+
+- **RSRP** (Reference Signal Received Power) — raw signal strength in dBm. Closer to 0 = stronger.
+- **RSRQ** (Reference Signal Received Quality) — how clean the signal is relative to noise/interference.
+- **SINR / RS-SNR** — signal-to-interference-plus-noise ratio. This is the number that best predicts actual throughput.
+- **PCI** (Physical Cell ID) + band — which specific cell/tower you're camped on, so you can tell when you've walked far enough to hand off to a different cell.
+
+These combine into the single 0–100 score (60% weight on RSRP, 40% on SINR) with a label: EXCELLENT / GOOD / FAIR / WEAK / VERY WEAK.
+
+The script also detects whether your *primary* connection is actually 5G NR or has silently fallen back to 4G LTE at that exact moment (this happens more than the status bar lets on) and labels it honestly instead of showing a blank/wrong reading. "Best 5G NR" and "Best 4G LTE" are tracked separately for this reason — a strong LTE reading won't bury a genuinely good 5G spot.
+
+## Notes / limitations
+
+- Works on any phone that exposes `dumpsys telephony.registry` via `adb shell` (basically all Android phones — no special permission needed).
+- The 0-100 scoring thresholds are tuned against real NR/LTE ranges but are a heuristic, not a spec — treat it as "higher is better," not a certified measurement.
+- Wireless ADB over your phone's own hotspot has a practical range limit (same as any Wi-Fi hotspot, ~10-15m indoors) — the ADB link will usually drop before the actual cellular signal does.
+- This tool only *reads* signal data. It doesn't change any network settings on your device.
+
+## License
+
+MIT
+
+## The story behind this
 
 I was working from home from my village on a hill station, during monsoon season, on a realme phone with a Jio True5G SIM. 5G kept flickering in and out depending on which corner of the house I was standing in, and there was no good way to tell *where* it was actually strongest — the status bar icon just shows a "5G" glyph with barely any resolution, and it lies to you constantly (shows 5G even when you're technically on LTE with NSA anchoring).
 
@@ -37,80 +151,3 @@ What came out of that:
 - Split "best spot" tracking into 5G vs 4G separately, since a strong LTE reading was burying genuinely good 5G spots in the same "best" slot
 
 End result: point your laptop at your phone over `adb`, walk around, watch the score climb.
-
-## What it actually reads
-
-Everything comes from `dumpsys telephony.registry`, filtered **on the phone itself** (not pulled in full over the wire) for two lines: the serving cell's `mSignalStrength=` block and its `mCellIdentity=` block. From there:
-
-- **RSRP** (Reference Signal Received Power) — raw signal strength in dBm. Closer to 0 = stronger.
-- **RSRQ** (Reference Signal Received Quality) — how clean the signal is relative to noise/interference.
-- **SINR / RS-SNR** — signal-to-interference-plus-noise ratio. This is the number that best predicts actual throughput.
-- **PCI** (Physical Cell ID) + band — which specific cell/tower you're camped on, so you can tell when you've walked far enough to hand off to a different cell.
-
-These get combined into a single 0–100 score (60% weight on RSRP, 40% on SINR) with a label: EXCELLENT / GOOD / FAIR / WEAK / VERY WEAK.
-
-The script also detects whether your *primary* connection is actually 5G NR or has silently fallen back to 4G LTE at that exact moment (this happens more than the status bar lets on) and labels it honestly instead of showing a blank/wrong reading.
-
-## Requirements
-
-- Android phone with **USB debugging enabled** (Settings → About Phone → tap Build Number 7 times → Developer Options → USB Debugging)
-- `adb` (Android Platform Tools) installed on your laptop — `brew install android-platform-tools` on macOS
-- No root, no bootloader unlock, no app install on the phone
-
-## How to use it
-
-### 1. Connect over USB first
-
-```bash
-adb devices -l
-```
-
-You should see your device listed. If it says "unauthorized," check your phone screen and accept the RSA key prompt.
-
-### 2. (Optional but recommended) Switch to wireless ADB so you can actually walk around
-
-USB is faster (~10ms per query vs ~150-300ms over Wi-Fi), but it obviously tethers you to the laptop, which defeats the point of walking around to find a signal. Go wireless:
-
-```bash
-adb tcpip 5555
-```
-
-Find your phone's IP — easiest is your phone's own mobile hotspot if your laptop is connected to it (check Settings → Hotspot, or run `adb shell ip addr show wlan0` if it's on regular Wi-Fi), then:
-
-```bash
-adb connect <phone-ip>:5555
-```
-
-Example: `adb connect 10.213.86.249:5555`
-
-If it ever drops (you walked out of range), just run `adb connect <phone-ip>:5555` again — no need to touch the USB cable.
-
-### 3. Run the script
-
-```bash
-git clone https://github.com/ajtazer/adb-5g-signal-finder.git
-cd adb-5g-signal-finder
-chmod +x signal-finder.sh
-
-# if only one device is connected (USB or wireless), no argument needed:
-./signal-finder.sh
-
-# if you have both USB and wireless connected, or multiple devices, specify the serial:
-./signal-finder.sh 10.213.86.249:5555
-
-# or via env var:
-ADB_DEVICE=10.213.86.249:5555 ./signal-finder.sh
-```
-
-Now walk around. Watch the SIGNAL score and the trend arrow — that's it. `Ctrl+C` to stop.
-
-## Notes / limitations
-
-- Works on any phone Android exposes `dumpsys telephony.registry` on (should be basically all of them via `adb shell`, no special permission needed for `adb`).
-- The 0-100 scoring thresholds were tuned against real NR/LTE ranges but are a heuristic, not a spec — treat it as "higher is better," not a certified measurement.
-- Wireless ADB over your phone's own hotspot has a practical range limit (same as any Wi-Fi hotspot, ~10-15m indoors) — the ADB link will usually drop before the actual cellular signal does.
-- This tool only *reads* signal data. It doesn't change any network settings on your device.
-
-## License
-
-MIT
