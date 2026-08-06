@@ -4,7 +4,7 @@ A live, color-coded 5G/4G signal strength finder for Android phones — over pla
 
 <img src="images/hill-station.jpg" width="500" alt="Working from a hill station village during monsoon, hunting for signal" />
 
-*The actual setting this was built in — monsoon, fog, and a phone strapped to a pole on the balcony trying to catch signal.*
+*It was raining, so I wrapped my phone on a tripod in polythene to keep the 5G hotspot working in the rain.*
 
 🔗 **Live page:** [5g.bihari.xyz](https://5g.bihari.xyz)
 
@@ -138,6 +138,13 @@ made by Tazer @ Pahaad
   Ctrl+C to stop.
 ```
 
+Real runs, not mockups — one weak 5G spot, one strong 4G fallback spot:
+
+<p>
+  <img src="images/weak-5g-example.jpg" width="420" alt="Real terminal output showing a weak 5G NR reading" />
+  <img src="images/strong-4g-example.jpg" width="420" alt="Real terminal output showing a strong 4G LTE fallback reading" />
+</p>
+
 The **SIGNAL score (0-100)** is the only thing you really need to watch — higher is better, and the trend arrow tells you if your last step helped. Everything else is there for people who want the raw detail:
 
 Everything comes from `dumpsys telephony.registry`, filtered **on the phone itself** (not pulled in full over the wire) for two lines: the serving cell's `mSignalStrength=` block and its `mCellIdentity=` block.
@@ -168,7 +175,7 @@ I was working from home from my village on a hill station, during monsoon season
 
 <img src="images/wfh-setup.jpg" width="450" alt="Actual WFH setup — laptop on lap, phone mounted on a tripod for the video call, running the first version of this script" />
 
-*The actual WFH setup this was debugged from — laptop on lap, phone on a tripod for the call, terminal running the first version of the script.*
+*Last night — found out this exact spot had the best 5G connectivity in the area.*
 
 It started as a much bigger idea: force the phone into **NR-only mode** so it would never silently fall back to 4G. We went pretty deep down that path with Claude — reading build props, decoding the phone's actual `TelephonyManager` allowed-network-types bitmask (turned out to be `916479`, which decodes bit-for-bit against AOSP's `1<<(type-1)` RAT constants), poking at `cmd phone set-allowed-network-types-for-users`, watching `logcat` for the internal validation errors. Every attempt to force NR-only either got rejected by the OEM's custom validation (`"user set wrong networkTypes!"`) or failed silently — Realme/Oppo's telephony stack has its own guardrails on top of stock Android that don't line up cleanly with the public API, at least on this build. Nothing was ever actually changed on the device; every experiment was read-only or a verified no-op.
 

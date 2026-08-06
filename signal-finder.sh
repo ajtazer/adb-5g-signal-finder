@@ -49,7 +49,9 @@ bar() {
 while true; do
   # One adb round-trip: dumpsys is run once remotely, filtered twice server-side,
   # so only ~2 short lines cross the link instead of the whole (huge) dump.
-  raw=$(adb "${ADB_TARGET[@]}" shell 'D=$(dumpsys telephony.registry 2>/dev/null); echo "$D" | grep -m1 "mSignalStrength="; echo "$D" | grep -m1 -E "mCellIdentity=CellIdentity(Nr|Lte)"' 2>/dev/null)
+  # anchored to line-start so this only matches the real top-level serving-cell
+  # identity, not the nested mBarringInfo={mCellIdentity=...} line a few lines below it
+  raw=$(adb "${ADB_TARGET[@]}" shell 'D=$(dumpsys telephony.registry 2>/dev/null); echo "$D" | grep -m1 "mSignalStrength="; echo "$D" | grep -m1 -E "^ *mCellIdentity=CellIdentity(Nr|Lte)"' 2>/dev/null)
 
   ss_line=$(echo "$raw" | grep "mSignalStrength=")
   ci_line=$(echo "$raw" | grep "mCellIdentity=")
@@ -85,6 +87,9 @@ while true; do
 
   pci=$(echo "$ci_line" | grep -oE "mPci ?= ?[0-9]+" | grep -oE "[0-9]+$")
   band=$(echo "$ci_line" | grep -oE "mBands ?= ?\[[0-9]+\]" | grep -oE "[0-9]+")
+  # 2147483647 is Android's "unavailable" sentinel for int fields - never show it as a real value
+  [ "$pci" = "2147483647" ] && pci="?"
+  [ -z "$band" ] && band="?"
 
   if [ -z "$rsrp" ] || [ "$rsrp" = "2147483647" ] || [ -z "$sinr" ] || [ "$sinr" = "2147483647" ]; then
     echo -e "${RED}No usable signal reading right now (between measurements)${RESET}"
