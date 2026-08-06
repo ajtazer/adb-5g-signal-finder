@@ -9,6 +9,7 @@ A live, color-coded 5G/4G signal strength finder for Android phones — over pla
 - [Quick start](#quick-start)
 - [Requirements](#requirements)
 - [Full setup guide](#full-setup-guide)
+- [On-device mode (no laptop, via Termux)](#on-device-mode-no-laptop-via-termux)
 - [What the numbers mean](#what-the-numbers-mean)
 - [Notes / limitations](#notes--limitations)
 - [License](#license)
@@ -89,6 +90,28 @@ adb connect <phone-ip>:5555
 Example: `adb connect 10.213.86.249:5555`
 
 If the wireless link drops (you walked out of range), just run `adb connect <phone-ip>:5555` again — no need to touch the cable.
+
+## On-device mode (no laptop, via Termux)
+
+Walking around with a laptop just to watch a terminal isn't exactly convenient. If you'd rather run this entirely on the phone itself — no adb, no laptop, no cable at all — there's a [Termux](https://f-droid.org/packages/com.termux/) version in [`termux/signal-finder-termux.sh`](termux/signal-finder-termux.sh).
+
+Setup (about 2 minutes, one time):
+
+1. Install **Termux** and **Termux:API** from [F-Droid](https://f-droid.org/packages/com.termux/) (not the Play Store — those builds are outdated and broken for this).
+2. In Termux:
+   ```bash
+   pkg update && pkg install termux-api jq -y
+   ```
+3. Grant the Termux:API app **Phone** and **Location** permissions when Android asks (Android requires location access for cell tower info, even though we only read signal strength — this is an Android privacy rule, not something this script needs your location for).
+4. Grab and run the script:
+   ```bash
+   curl -O https://raw.githubusercontent.com/ajtazer/adb-5g-signal-finder/main/termux/signal-finder-termux.sh
+   bash signal-finder-termux.sh
+   ```
+
+Same live score, same colors, same best-5G/best-4G tracking — just running directly on the phone in your pocket instead of over adb to a laptop. If it shows no data, run `termux-telephony-cellinfo` on its own first to confirm Termux:API is working.
+
+This project intentionally stays as shell scripts (adb or Termux) rather than a compiled Android app — it needs zero build toolchain, so anyone can read, tweak, or fork it in a text editor. A "real" installable APK with a proper home-screen icon would need Android Studio + Gradle + a signing key and isn't in this repo yet — open an issue or PR if that's wanted.
 
 ## What the numbers mean
 
