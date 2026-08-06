@@ -2,6 +2,10 @@
 
 A live, color-coded 5G/4G signal strength finder for Android phones — over plain `adb`, no root, no bootloader unlock, no app install. Walk around your house with your phone, watch your laptop, find the spot where 5G actually holds.
 
+<img src="images/hill-station.jpg" width="500" alt="Working from a hill station village during monsoon, hunting for signal" />
+
+*The actual setting this was built in — monsoon, fog, and a phone strapped to a pole on the balcony trying to catch signal.*
+
 🔗 **Live page:** [5g.bihari.xyz](https://5g.bihari.xyz)
 
 ## Contents
@@ -161,6 +165,10 @@ MIT
 ## The story behind this
 
 I was working from home from my village on a hill station, during monsoon season, on a realme phone with a Jio True5G SIM. 5G kept flickering in and out depending on which corner of the house I was standing in, and there was no good way to tell *where* it was actually strongest — the status bar icon just shows a "5G" glyph with barely any resolution, and it lies to you constantly (shows 5G even when you're technically on LTE with NSA anchoring).
+
+<img src="images/wfh-setup.jpg" width="450" alt="Actual WFH setup — laptop on lap, phone mounted on a tripod for the video call, running the first version of this script" />
+
+*The actual WFH setup this was debugged from — laptop on lap, phone on a tripod for the call, terminal running the first version of the script.*
 
 It started as a much bigger idea: force the phone into **NR-only mode** so it would never silently fall back to 4G. We went pretty deep down that path with Claude — reading build props, decoding the phone's actual `TelephonyManager` allowed-network-types bitmask (turned out to be `916479`, which decodes bit-for-bit against AOSP's `1<<(type-1)` RAT constants), poking at `cmd phone set-allowed-network-types-for-users`, watching `logcat` for the internal validation errors. Every attempt to force NR-only either got rejected by the OEM's custom validation (`"user set wrong networkTypes!"`) or failed silently — Realme/Oppo's telephony stack has its own guardrails on top of stock Android that don't line up cleanly with the public API, at least on this build. Nothing was ever actually changed on the device; every experiment was read-only or a verified no-op.
 
