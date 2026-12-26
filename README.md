@@ -186,6 +186,7 @@ Some carriers run 5G on top of a 4G connection (non-standalone, NSA). That shows
 - Wireless ADB over your phone's own hotspot has a practical range limit (same as any Wi-Fi hotspot, ~10-15m indoors) — the ADB link will usually drop before the actual cellular signal does.
 - This tool only *reads* signal data. It doesn't change any network settings on your device.
 - `./test.sh` runs the script on made-up readings, no phone needed.
+- The December 2026 rewrite (one script for both modes, dual SIM, NSA 5G, marking spots) has only been tested that way, not on a real phone. The terminal screenshots above are from the version before it.
 
 ## License
 
